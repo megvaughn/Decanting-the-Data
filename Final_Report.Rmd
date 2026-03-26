@@ -1,0 +1,899 @@
+---
+title: "Final Report"
+author: "Megan Vaughn, Maria Calvo, Sydney Marder"
+date: '2024-12-06'
+output:
+  pdf_document: default
+  html_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE)
+```
+
+```{r, results = 'hide'}
+# import red wine data set
+wine_red <- read.csv("~/Desktop/projects/wine/wine_quality/winequality_red.csv", sep=";")
+# add color as a categorical variable - red
+wine_red$color <- "red"
+
+
+# import white wine data set
+wine_white <- read.csv("~/Desktop/projects/wine/wine_quality/winequality_white.csv", sep=";")
+# add color as a categorical variable - white
+wine_white$color <- "white"
+
+
+# combined data set
+wine <- rbind(wine_red, wine_white)
+#wine
+
+
+# make color a factor with two levels
+wine$color <- factor(wine$color)
+
+
+# subset of data
+set.seed(222)
+wine <- wine[sample(nrow(wine), 2000), ]
+
+# first 10 rows
+#head(wine, 10)
+```
+
+Have you ever wondered why some wines are labeled as premium while others are not, even when they can taste similar? Traditionally, wine is judged by experts, who evaluate factors such as aroma, flavor, and texture. This process is inherently subjective, as it depends on individual preferences and expertise. Ratings can change from person to person and even from taste to taste. This subjectivity can make it challenging for winemakers to achieve consistency across batches. It makes it harder for consumers to trust quality labels. By analyzing the physicochemical properties of wine, such as acidity, alcohol content, and density, winemakers can identify key factors influencing quality and make data-backed decisions to enhance the consistency of their product.
+
+The primary objective of this study is to identify the most influential physicochemical properties that drive expert wine quality scores. We seek to answer: What variables, such as acidity, alcohol content, density, and more, most strongly predict the quality of the wine? Which variables have the greatest influence on improving wine quality? Do these relationships differ between red and white wine? We hypothesize that alcohol content, sugar content, and sulphates will show strong positive associations with wine quality, which would align with their known impact on flavor and stability. We also speculate that the relationships between variables and wine quality may differ by wine type, as red and white wines are influenced by distinct factors that contribute to their taste profiles.
+
+The dataset used in this project was found in the UCI Machine Learning Repository, which is a globally recognized platform for high quality, curated datasets, widely used in academic research and machine learning applications. The dataset originated from a study conducted by researchers from the University of Minho and the Viticulture Commission of the Vinho Verde Region (CVRVV) in Portugal and contains 6,497 observations. The data was collected as a part of the wine certification process for vinho verde. The data originally came in two datasets, one for red and the other for white wine. After merging the data and adding the color categorical variable to distinguish between the two wine types, a random sample of 2,000 observations was drawn for analysis.
+
+Before building predictive models, we explored the dataset to understand patterns and relationships between variables. Two visualizations—the box plot and histogram—highlight key insights into wine quality across different attributes.
+
+We started by examining the relationship between wine color (red or white) and expert-assigned quality scores. The box plot below compares the quality distributions for the two wine types:
+
+```{r, fig.width = 4, fig.height = 4}
+boxplot(quality ~ color, data = wine, xlab = "Color", ylab = "Quality",
+        pch = 20, cex = 1.5, col = c("darkred", "lightyellow"), border = "dimgrey")
+```
+
+The box plot reveals that red and white wines have nearly identical median quality scores, suggesting minimal differences in overall quality. However, white wines exhibit a slightly wider range of scores and more prominent outliers, including a few exceptional high-quality samples.
+
+We began testing our hypothesis by creating a full model to examine the categorical predictors. The estimates in bold in the table below are the estimates that were significant at the $\alpha$ = 0.05 significance level.
+
+| Parameter            | Estimate     |
+|----------------------|--------------|
+| Intercept            | **120.300**  |
+| fixed.acidity        | **0.08149**  |
+| volatile.acidity     | **-1.441**   |
+| citric.acid          | -0.05121     |
+| residual.sugar       | **0.06903**  |
+| chlorides            | **-1.340**   |
+| free.sulfur.dioxide  | **0.005308** |
+| total.sulfur.dioxide | -0.001069    |
+| density              | **-119.10**  |
+| pH                   | **-0.4008**  |
+| sulphates            | **0.8503**   |
+| alcohol              | **0.2135**   |
+| color                | **-0.4475**  |
+
+From the results of the full model, we created the reduced model based on the significant parameters of the full model. The estimates in bold in the table below are the estimates that were significant at the $\alpha$ = 0.05 significance level.
+
+| Parameter           | Estimate     |
+|---------------------|--------------|
+| Intercept           | **130.50**   |
+| fixed.acidity       | **0.08451**  |
+| volatile.acidity    | **-1.458**   |
+| residual.sugar      | **0.07131**  |
+| chlorides           | **-1.362**   |
+| free.sulfur.dioxide | **0.003837** |
+| density             | **-129.50**  |
+| pH                  | **0.4164**   |
+| sulphates           | **0.8242**   |
+| alcohol             | **0.2098**   |
+| color               | **-0.5630**  |
+
+Next we created an interaction model to determine the interaction between the significant variables in the reduced model and the variable color. In the table below, the estimates in bold are the estimates that were significant at the $\alpha$ = 0.05 significance level.
+
+| Parameter                 | Estimate     |
+|---------------------------|--------------|
+| Intercept                 | -19.42       |
+| fixed.acidity             | -0.01115     |
+| volatile.acidity          | **-1.000**   |
+| residual.sugar            | **-0.07240** |
+| chlorides                 | **-2.517**   |
+| free.sulfur.dioxide       | -0.001461    |
+| density                   | 24.08        |
+| pH                        | -0.4736      |
+| sulphates                 | **0.9991**   |
+| alcohol                   | **0.2879**   |
+| color                     | **232.9**    |
+| fixed.acidity:color       | 0.1148       |
+| volatile.acidity:color    | **-0.8713**  |
+| residual.sugar:color      | **0.1818**   |
+| chlorides:color           | 2.037        |
+| free.sulfur.dioxide:color | 0.005749     |
+| density:color             | **-238.3**   |
+| pH:color                  | **1.234**    |
+| sulphates:color           | -0.2508      |
+| alcohol:color             | -0.1407      |
+
+We used variable selection to find the best selection model. Beginning with Forward Variable Selection, the AICs of each added step are visualized in the table below.
+
+| Forward Step Added Variable | AIC        |
+|-----------------------------|------------|
+| Intercept                   | -482.2476  |
+| alcohol                     | -930.7377  |
+| volatile.acidity            | 1095.8142  |
+| sulphates                   | -1121.6260 |
+| residual.sugar              | -1153.4702 |
+| color                       | -1158.6591 |
+| density                     | -1171.5350 |
+| free.sulfur.dioxide         | -1180.9242 |
+| total.sulfur.dioxide        | -1188.5763 |
+
+The AIC values in Forward Selection decrease with each added step, indicating Forward Selection is a strong model.
+
+| Next we used Backwards Variable Selection, the AIC values are detailed in the table below. \| Backwards Step Added Variable | AIC       | Intercept |
+|------------------------|------------------------|------------------------|
+| **Estimate**                                                                                                                | -1189.881 | -1191.748 |
+
+The Backwards Selection model stopped when removing citric.acid and improved the quality criterion, indicating it could be a strong model.
+
+Stepwise Selection was then used, visualized in the table below.
+
+| Stepwise Variable Inclusion | AIC        |
+|-----------------------------|------------|
+| Intercept                   | -482.2476  |
+| alcohol                     | -930.7377  |
+| volatile.acidity            | -1095.8142 |
+| sulphates                   | -1121.6260 |
+| residual.sugar              | -1153.4702 |
+| color                       | -1158.6591 |
+| density                     | -1171.5350 |
+| free.sulfur.dioxide         | -1180.9242 |
+| chlorides                   | -1186.2749 |
+| total.sulfur.dioxide        | -1188.5760 |
+
+In the Stepwise model, the AIC continued to decrease as new parameters were added, this is a strong model.
+
+To determine which variable selection model is the strongest, we compared all three models, the Forward Selection, Backwards Selection, and Stepwise Variable Inclusion.
+
+| Variable             | Forward Selection AIC | Backward Selection AIC | Stepwise Selection AIC |
+|------------------|------------------|------------------|------------------|
+| citric.acid          | -482.2476             | -1189.881              | -482.2476              |
+| alcohol              | -930.7377             | -1191.748              | -930.7377              |
+| volatile.activity    | -1095.8142            | NA                     | -1095.8142             |
+| sulphates            | -1121.6260            | NA                     | -1121.6260             |
+| residual.sugar       | -1153.4702            | NA                     | -1153.4702             |
+| color                | -1158.6591            | NA                     | -1158.6591             |
+| density              | -1171.5350            | NA                     | -1171.5350             |
+| free.sulfur.dioxide  | -1180.9242            | NA                     | -1180.9242             |
+| chlorides            | -1186.2749            | NA                     | -1186.2749             |
+| total.sulfur.dioxide | -1188.5763            | NA                     | -1188.5760             |
+
+Based on the table comparing the different models above, Backward Selection appeared to have the lowest AIC with the least amount of variables added into the model.
+
+Finally, we used the best subset selection and the Leaps and Bounds Algorithm to determine the best subset of variables.
+
+```{r, results = 'hide'}
+library(leaps)
+
+# best subset selection
+best_subset <- regsubsets(quality ~ fixed.acidity + volatile.acidity + citric.acid + 
+                          residual.sugar + chlorides + free.sulfur.dioxide + 
+                          total.sulfur.dioxide + density + pH + sulphates + 
+                          alcohol + color, data = wine, nbest = 1, method = "exhaustive")
+
+subset_summary <- summary(best_subset)
+
+# adjusted r^2 and bic
+#plot(best_subset, scale = "adjr2", main = "Best Subset Selection (Adj R^2)")
+#plot(best_subset, scale = "bic", main = "Best Subset Selection (BIC)")
+
+# best model adj r^2
+best_model_index <- which.max(subset_summary$adjr2)
+best_model_r2 <- subset_summary$adjr2[best_model_index]
+
+# predictors for best model
+best_predictors <- names(subset_summary$which[best_model_index,])[subset_summary$which[best_model_index,]]
+
+# results
+cat("Best Adjusted R-Squared:", best_model_r2, "\n")
+cat("Number of Predictors:", best_model_index, "\n")
+cat("Selected Predictors for Best Model:\n")
+print(best_predictors)
+```
+
+The best model according to the Leaps and Bounds Algorithm is one with 8 predictors. The Best Model is $\texttt{quality}$ = $\texttt{free.sulfur.dioxide} x_1$ + $\texttt{volatile.acidity} x_2$ + $\texttt{residual.sugar} x_3$ + $\texttt{chlorides} x_4$ + $\texttt{density} x_5$ + $\texttt{sulphates} x_6$ + $\texttt{alcohol} x_7$ + $\texttt{colorred} x_8$.
+
+Next, we visualized the distribution of wine quality scores using a histogram.
+
+These insights provide foundation context for the regression analysis. The similarities between red and white wines suggest that predictors may have a consistent influence across wine types, while the bell-shaped distribution of quality supports the use of regression techniques to model relationships and predict scores. Furthermore, the presence of outliers in both red and white wines highlights the need for more testing and modeling to avoid skewed predictions.
+
+To explore potential predictors of wine quality, we focused on three key physicochemical properties: alcohol, residual sugar, and sulphates. These variables were chosen based on their known influence on taste, preservation, and balance. The visualizations below provide initial insights into their relationships with quality.
+
+```{r}
+library(ggplot2)
+```
+
+```{r}
+
+ggplot(wine, aes(x = alcohol, y = quality, color= color)) + 
+  geom_point() + 
+  stat_smooth(method='lm') +
+  labs(title = "Relationship Between Alcohol and Quality",
+       x = "Alcohol Content",
+       y = "Quality Score")
+```
+
+We can see from the plot that there is a clear positive relationship between alcohol content and wine quality. As alcohol levels increase, the average quality score rises for both red and whtie wines. White wines consistently have a higher mean quality score compared to red wine. This trends align with the commonly accepted principles in wine chemestry and sensory analysis that moderate alcohol levels are often associated with better wine quality.
+
+```{r, fig.width = 4, fig.height = 4}
+ggplot(wine, aes(x = residual.sugar, y = quality, color= color)) + 
+  geom_point() + 
+  stat_smooth(method='lm') +
+  labs(title = "Relationship Between Sugar and Quality",
+       x = "Residual Sugar",
+       y = "Quality Score")
+```
+
+Residual sugar exhibits a subtle negative relationship with wine quality for both red and white wines. This is the opposite of our original thoughts that sugar may positively affect certain sweeter styles. The decline in quality is more apparent for white wines. This suggests that consumer and expert preferences may lean towards drier profiles over sweeter wines. This finding highlights how excessive sugar can detract from the desired flavor balance, particularly in white wines.
+
+```{r, fig.width = 4, fig.height = 4, results = 'hide'}
+ggplot(wine, aes(x = alcohol, y = quality, color= color)) + 
+  geom_point() + 
+  stat_smooth(method='lm') +
+  labs(title = "Relationship Between Sulphates and Quality",
+       x = "Sulphates",
+       y = "Quality Score")
+```
+
+Sulphates show a positive correlation with wine quality. This relationship is slightly stronger for white wines, which may benefit more from the stabilizing and aroma-enhancing effects of sulphates. Red wines, while still having a positive influence on quality, appear to rely less on sulphates for achieving higher quality scores.
+
+The exploratory data analysis (EDA) findings provide initial context for addressing our research questions and hypotheses. Key insights include the positive relationships between alcohol content and sulphates with wine quality, as well as negative effects of residual sugar, which vary between red and white wines. These observations show a need to do a deeper investigation into these variables to better understand their roles in shaping wine quality. Building on these findings, we will employ regression modeling to quantify the influence of individual predictors and identify the most significant contributors to wine quality through different modeling practices. This structured approach ensures our models will be interpretable and effective. Additionally, by comparing red and white wines, we aim to test our hypotheses and refine our understanding of the distinct factors that drive quality differences between these two wine types.
+
+```{r, fig.width = 2, fig.height = 2, results = 'hide'}
+wine_model = lm(quality ~ volatile.acidity + residual.sugar + chlorides + free.sulfur.dioxide + density + sulphates + alcohol + color,
+                data = wine)
+library(olsrr)
+ols_plot_resid_fit(wine_model)
+ols_plot_resid_qq(wine_model)
+```
+
+The residuals in the residual vs. Fitted Values plot showed patterns with a non-uniform spread. This indicates heteroscedasticity and was confirmed by the Breush-Pagan test at the $\alpha$ = 0.05 significance level. As a result, we reject the null hypothesis and conclude that the constant variance assumption is violated.
+
+Next, the Q-Q plot revealed significant deviations from normality on both the right and left tails. The Shapiro-Wilk test validated these findings at the $\alpha$ = 0.05 significance level, leading us to reject the null hypothesis and conclude that the normality assumption is also being violated.
+
+```{r, results = 'hide'}
+wine_model = lm(quality ~ volatile.acidity + residual.sugar + chlorides + free.sulfur.dioxide + density + sulphates + alcohol + color,
+                data = wine)
+
+#code appendix
+high_lev = which(hatvalues(wine_model) > 2 * mean(hatvalues(wine_model)))
+high_lev
+total_lev = length(high_lev)
+total_lev
+
+#code appendix
+outlier_test_cutoff = function(wine_model, alpha = 0.05) {
+  n = length(resid(wine_model))
+  qt(alpha/(2 * n), df = df.residual(wine_model) - 1, lower.tail = FALSE)
+}
+# vector of indices for observations deemed outliers.
+cutoff = outlier_test_cutoff(wine_model, alpha = 0.05)
+which(abs(rstudent(wine_model)) > cutoff)
+
+#code appendix
+high_inf = which(cooks.distance(wine_model) > 4 / length(cooks.distance(wine_model)))
+high_inf
+total_observations = length(high_inf)
+total_observations
+
+#code appendix
+#getting rid of highly influential points
+noninf_ids = which(cooks.distance(wine_model) <= 4 / length(cooks.distance(wine_model)))
+model_fix = lm(quality ~ volatile.acidity + residual.sugar + chlorides + free.sulfur.dioxide + density + sulphates + alcohol + color,
+               data = wine, subset = noninf_ids)
+coef(wine_model)
+coef(model_fix)
+
+```
+
+Using hat values, 108 observations were identified as high leverage points, along with 6 outliers, mostly on the higher end, and 99 highly influential points in the data. To reduce the impact of these problematic observations, we removed them from our model. Observations with high Cook’s distance were also excluded, resulting in a revised model (model_fix) with the influential points removed.
+
+```{r, results = 'hide'}
+library(olsrr)
+library(lmtest)
+ols_plot_resid_fit(wine_model)
+ols_plot_resid_qq(model_fix)
+shapiro.test(resid(model_fix))
+```
+
+```{r, results = 'hide'}
+bptest(wine_model)
+```
+
+While this adjustment slightly altered the intercept and the coefficient for density, the coefficients for most predictors remained largely unchanged. The Q-Q plot for model_fix showed minor improvements, but the Shapiro-Wilk test still rejected the null hypothesis of normality at the $\alpha$ = 0.05 significance level, indicating that residual normality remained a challenge. Similarly, the Breusch-Pagan test continued to reject the null hypothesis at the $\alpha$ = 0.05 significance level, suggesting that the constant variance assumption was still being violated. Since removing influential points did not resolve the core issues, further testing and model adjustments are necessary.
+
+After variable selection via best subset selection, we still have 12 predictors, which is still a substantial amount of predictors to have. We will now see if there's any variables that seem highly correlated and potentially removed them, which will result in an increase in power and an easier way to interpret the predictors.
+
+```{r, fig.width = 2, fig.height = 2, results = 'hide'}
+# pairwise-correlation heatmap
+library(corrplot)
+library(dplyr)
+
+wine_preds = colnames(dplyr::select(wine, -c(quality, fixed.acidity, citric.acid, total.sulfur.dioxide, pH)))
+
+wine |> 
+  dplyr::select(all_of(wine_preds), color) |> 
+  mutate(color = as.numeric(color) - 1) |>  
+  cor() |> 
+  corrplot::corrplot(order = 'hclust', diag = FALSE)
+```
+
+Immediately, the pair (`density`, `alcohol`) seem very correlated, so one of those variables will probably end up removed. Additionally, the pair (`color`, `volatile.acidity`) might be problematic in terms of correlation.
+
+The condition number is 3917, which is much much greater than 30, so we should be concerned about collinearity. We will proceed in looking into which variables should be removed.
+
+VIFs for `density` and `color` suggest collinearity, since they are greater than 5. `residual.sugar` should be kept on a look out, since their VIF is 4.34. `density` has the largest VIF at 8.69, so we decide to remove it. We will check the VIFs after removing `density`.
+
+The VIFs are less than 5, so we conclude that collinearity is not a problem for this model and will not remove any more variables.
+
+We'll start with an OLS model obtained from variable selection and fixing collinearity:
+
+$\texttt{quality}$ = $2.265674 - 1.485540\texttt{volatile.acidity} + 0.022853\texttt{residual.sugar} - 1.485638\texttt{chlorides} + 0.004072\texttt{free.sulfur.dioxide} + 0.608870\texttt{sulphates} + 0.360077\texttt{sulphates} - 0.263169\texttt{color}$.
+
+Next, lets looks at model diagnostics. First, normality:
+
+```{r, results = 'hide'}
+# appendix
+# fit a new model with density dropped (had the highest VIF), do the new VIFs suggest multicollinearity?
+wine_model_fix = lm(quality ~ volatile.acidity + residual.sugar + chlorides + free.sulfur.dioxide + sulphates + alcohol + color, 
+                data = wine)
+library(faraway)
+vif(wine_model_fix)
+```
+
+Visually, normality looks like it'll be violated. For the Shapiro-Wilk test, we fail to reject the null at $\alpha = 0.01$, and conclude the errors are have a non-normal distribution. Next, we'll looking at the equal variance and linearity assumption.
+
+Visually, the equal variance violation looks alright and linearity assumption looks fine. According to the Breusch-Pagan test, we reject the null at $\alpha = 0.01$, and conclude the errors are heteroscedastic, or that they have unequal variances.
+
+Transformations should help fix the normality and equal variance violation. We chose transformations because they can help fix normality and equal variance violations, and improve the fit. Let's do a Box-Cox transformation and check which transformation to do:
+
+```{r, fig.width = 2, fig.height = 2, results = 'hide'}
+library(MASS)
+
+bc = boxcox(wine_model_fix, lambda = seq(0.25, 0.9, by = 0.05), plotit = TRUE)
+```
+
+We will use the square-root transformation, since $\hat \lambda = 0.5$ is in the range. Let's confirm the square-root response is the appropriate transformation.
+
+The 95% confidence interval for $\lambda$ is (0.4732323, 0.8671717), and contains $\lambda = 0.5$. Therefore, we are justified in using the transformation $\sqrt{\text{quality}}$.
+
+Our OLS regression model with $\sqrt{\text{quality}}$ as the response is: $\texttt{quality}$ = $1.6826613 - 0.3165487\texttt{volatile.acidity} + 0.0047947\texttt{residual.sugar} - 0.3159891\texttt{chlorides} + 0.0008602\texttt{free.sulfur.dioxide} + 0.1272565\texttt{sulphates} + 0.0737595\texttt{alcohol} - 0.0581557\texttt{color}$
+
+Let's see if the model still has normality and equal variance violations:
+
+```{r, results = 'hide'}
+# appendix
+# ols regression with sqrt(quality) as the response
+wine_model_fix_bc = lm(quality ^ 0.5 ~ volatile.acidity + residual.sugar + chlorides + free.sulfur.dioxide + sulphates + alcohol + color, 
+                data = wine)
+```
+
+According to the Breusch-Pagan test, we fail to reject the null at $\alpha = 0.01$, and conclude the errors are homoscedastic, or that they have equal variances. Looks like a square-root transformation fixed the equal variance violations. Due to errors still being non-normal, we will use bootstrap confidence interval to estimate a parameter's sampling distribution.
+
+Since normality is still an issue, it can be improved with removing outliers. We will check using the Bonferroni corrected outlier test.
+
+Observations 2340, 4687, 2045, 3288, 1851, 371, 877, 1056, 1151, and 1490 are outliers. Removing these 10 outliers could improve normality. Let's check this final model passes the diagnostics, especially normality.
+
+```{r, results = 'hide'}
+# do the errors still have a non-normal distribution?
+wine_model_fix_bc_no_outliers = lm(quality ^ 0.5 ~ volatile.acidity + residual.sugar + chlorides + free.sulfur.dioxide + sulphates + alcohol + color, data = wine, subset = -c(2340, 4687, 2045, 3288, 1851, 371, 877, 1056, 1151, 1490))
+
+shapiro.test(resid(wine_model_fix_bc_no_outliers))
+```
+
+We still fail to reject the null at $\alpha = 0.01$, and conclude the errors are homoscedastic, or that they have equal variances.
+
+Now it's time to make inferences from our chosen model. The model summary for the model is:
+
+$\texttt{quality}$ = $1.6726102 - 0.3154499\texttt{volatile.acidity} + 0.0050918\texttt{residual.sugar} - 0.3154678\texttt{chlorides} + 0.0009187\texttt{free.sulfur.dioxide} + 0.1252510\texttt{sulphates} + 0.0746302\texttt{alcohol} - 0.0580248\texttt{color}$.
+
+The p-value for the chosen model is $< 2.2 \times 10^{-16}$. We reject the null at $\alpha = 0.05$ significance level, and conclude there is a significant linear relationship between quality and at least one of the predictors in the chosen model. The $R^2$ is 0.3097, which improved from the full model. This means 30.97% of the observed variability in quality is explained by the linear model. However, since the $R^2$ value is still quite low, that means the amount of variation in quality that is unexplained by the linear relationship with the predictors in the chosen model is quite significant.
+
+Since the normality assumption is still being violated we move to the bootstrap confidence intervals to try and fix these problems. Bootstrap methods help resolve the normality assumption violation by repeatedly resampling the data with replacement to create multiple samples, in this case, 2000 resamples. This process does not rely on the assumption of normality in the residuals. By constructing confidence intervals based on these resampled estimates, the bootstrap provides a more reliable measure of uncertainty, effectively reducing issues related to non-normality in the data.
+
+To compare the two wine types, we created an interactive model to assess how the coefficients and slopes differ between the two colors. Afterward, I compared the AICs of both models and found that the interactive model had a lower AIC than the additive model, indicating a better fit.
+
+The estimated regression equation for the interaction model, our final model, is: $$
+\texttt{quality}^{0.5}_i =
+\begin{cases}
+1.892 + 0.3499 \text{volatile.acidity}_i - 0.2352 \text{residual.sugar}_i - 0.0117 \text{chlorides}_i - 0.0004 \text{free.sulfur.dioxide}_i + 0.2237 \text{sulphates}_i + 0.0506 \text{alcohol}_i, & \text{for Red Wine} \\
+-0.3441 - 0.1787 \text{volatile.acidity}_i + 0.0181 \text{residual.sugar}_i + 0.2068 \text{chlorides}_i + 0.0014 \text{free.sulfur.dioxide}_i - 0.1362 \text{sulphates}_i +0.0332 \text{alcohol}_i, & \text{for White Wine} \\
+\end{cases}
+$$. We want to discover if alcohol content, sugar content, and sulphates show strong positive associations with wine quality. We can obtain this from our final model and estimated regression equations. However, those variables are not a positive association with wine quality in both red and white wines. Alcohol content is positive for both, yet sugar content is negative for red and sulphates is negative for white. The parameters are:
+
+| Wine Type  | $\hat\beta_{\text{residual.sugar}}$ | $\hat\beta_{\text{sulphates}}$ | $\hat\beta_{\text{alcohol}}$ |
+|------------------|------------------|------------------|------------------|
+| Red Wine   | -0.2352                             | 0.2237                         | 0.0506                       |
+| White Wine | 0.0181                              | -0.1362                        | 0.0332                       |
+
+This means our estimated average change in `quality` for a 1 g/L increase in `residual.sugar` for red wine is -0.2352, while white wine is 0.0181. For a 1 pH increase in `sulphates`, the estimated average change in `quality` is 0.2237 for red wine and -0.1362 for white. Lastly, the estimated average change is 0.0506 for red wine and 0.0332 for white wine when there’s 1 ABV (alcohol by volume) increase in `alcohol`. The confidence interval from Bootstrap for all 3 variables doesn’t contain 0, meaning all 3 variables significant. So we conclude that for white wines, there’s a strong positive association with wine quality in alcohol content and sugar content, and negative association with wine quality in sulphates. For red wine, a strong positive association with wine quality in alcohol content and sulphate, and negative association with wine quality in sugar content.
+
+We also want to determine if relationships between variables and wine quality differ by wine type. Our parameters are:
+
+| Variable                                 | Red Wine | White Wine |
+|------------------------------------------|----------|------------|
+| $\hat\beta_{0}$                          | 1.8920   | -0.3441    |
+| $\hat\beta_{\text{volatile.acidity}}$    | 0.3499   | -0.1787    |
+| $\hat\beta_{\text{residual.sugar}}$      | -0.2352  | 0.0181     |
+| $\hat\beta_{\text{chlorides}}$           | -0.0117  | 0.2068     |
+| $\hat\beta_{\text{free.sulfur.dioxide}}$ | -0.0004  | 0.0014     |
+| $\hat\beta_{\text{sulphates}}$           | 0.2237   | -0.1362    |
+| $\hat\beta_{\text{alcohol}}$             | 0.0506   | 0.0332     |
+
+As you can see, majority estimates are different signs depending on wine type, such as `chlorides` being positive for white wine, but negative for red. This occurs for 6 out of 7 estimates. So we conclude relationships between variables and wine quality do differ between red and white wine. This makes sense, since red and white wines are shaped by distinct factors that define their taste profiles.
+
+The final regression equations for red and white wines offer valuable insights for the wine industry, helping winemakers understand the physicochemical factors that influence wine quality. For red wines, volatile acidity, alcohol content, and sulphates are key positive contributors, while residual sugar and chlorides negatively impact wine quality. In contrast, for white wines, volatile acidity and sulphates negatively affect quality, while residual sugar, chlorides, and alcohol content enhance it. Winemakers can use these findings to fine-tune their processes for each wine type, optimizing these variables to achieve better and more consistent quality. By applying these models, wineries can improve quality control and consistency in production. The ability to predict the impact of adjustments to any of these variables allows for a more efficient process, reduced costs, and greater consistency. This data-driven approach enables winemakers to anticipate the effects of changes before implementation, resulting in more reliable and market-ready wines. Ultimately, these insights support better decision-making, helping wineries maintain high standards and gain a competitive edge in the market. One challenge in the analysis was addressing violations of the normality assumption. The p-values were very small, making them invalid, and attempts to fix the problem, such as using transformations and Box-Cox, only slightly improved or worsened the results. Normality remained an issue until we switched to the bootstrap method, which doesn’t rely on this assumption. Another limitation is the subjectivity of wine quality ratings. Since these are determined by expert tasters, they can vary from person to person, introducing bias into the dataset. This limits the generalizability of the model’s predictions, as wine quality ratings may vary based on individual preferences. For future analysis, expanding the dataset to include wines from different countries and climates would offer insights into how factors like weather and winemaking techniques influence wine quality. This would also help generalize the findings to multiple winemakers. Additionally, narrowing the number of variables in the analysis could improve the model’s interpretability and performance. Focusing on the most impactful factors would help avoid overfitting and allow for more targeted investigations.
+
+In this study, we applied regression analysis to identify key physicochemical properties that influence wine quality, using a dataset from the UCI Machine Learning Repository. Our findings indicate that factors such as alcohol content, volatile acidity, sulphates, and residual sugar play significant roles in determining wine quality. For red wines, alcohol and sulphates have positive correlations with quality, while volatile acidity and residual sugar show negative effects. In contrast, for white wines, residual sugar, chlorides, and alcohol content contribute positively to quality, while volatile acidity and sulphates have a negative impact. These insights offer practical guidance for winemakers, enabling them to refine production processes and improve product quality by controlling key variables. Looking forward, there are several opportunities for future work. Expanding the dataset to include more diverse wine regions and producers would enhance the generalizability of the model, offering a broader understanding of the factors affecting wine quality across different climates and winemaking techniques. Additionally, addressing model limitations such as heteroscedasticity and residual non-normality could improve the robustness and predictive power of the model. Future research could also explore the impact of environmental factors on wine quality, such as weather and soil types in different climates, to build even more comprehensive models for the wine industry.
+
+**Additional Work and Appendix**
+
+```{r}
+# import red wine data set
+wine_red <- read.csv("~/Desktop/projects/wine/wine_quality/winequality_red.csv", sep=";")
+# add color as a categorical variable - red
+wine_red$color <- "red"
+
+
+# import white wine data set
+wine_white <- read.csv("~/Desktop/projects/wine/wine_quality/winequality_white.csv", sep=";")
+# add color as a categorical variable - white
+wine_white$color <- "white"
+
+
+# combined data set
+wine <- rbind(wine_red, wine_white)
+#wine
+
+
+# make color a factor with two levels
+wine$color <- factor(wine$color)
+
+
+# subset of data
+set.seed(222)
+wine <- wine[sample(nrow(wine), 2000), ]
+
+# first 10 rows
+head(wine, 10)
+```
+
+```{r}
+# levels of color variable
+#levels(wine$color)
+
+# full model to predict quality
+wine_quality_full <- lm(quality ~ fixed.acidity + volatile.acidity + citric.acid + residual.sugar + chlorides + free.sulfur.dioxide + total.sulfur.dioxide + density + pH + sulphates + alcohol + quality + color, data = wine)
+summary(wine_quality_full)
+```
+
+```{r}
+# reduced model with only significant variables
+wine_quality_reduced <- lm(quality ~ fixed.acidity + volatile.acidity + residual.sugar + chlorides + free.sulfur.dioxide + density + pH + sulphates + alcohol + quality + color, data = wine)
+
+summary(wine_quality_reduced)
+```
+
+```{r}
+# interaction model
+wine_quality_interaction <- lm(quality ~ (fixed.acidity + volatile.acidity + residual.sugar + chlorides + free.sulfur.dioxide + density + pH + sulphates + alcohol) * color, data = wine)
+
+summary(wine_quality_interaction)
+
+```
+
+```{r}
+# forward search
+
+# null mode
+null_model <- lm(quality ~ 1, data = wine)
+
+# full model
+full_model <- lm(quality ~ fixed.acidity + volatile.acidity + citric.acid + residual.sugar + chlorides + free.sulfur.dioxide + total.sulfur.dioxide + density + pH + sulphates + alcohol + color, data = wine)
+
+# forward
+forward_model <- step(null_model, scope = list(lower = null_model, upper = full_model), direction = "forward")
+
+summary(forward_model)
+
+# table comparing aic and variables
+forward_model <- step(null_model, 
+                      scope = list(lower = null_model, upper = full_model), 
+                      direction = "forward", 
+                      trace = 0)
+forward_steps <- forward_model$anova
+forward_table <- data.frame(
+  Step = seq_len(nrow(forward_steps)),
+  Added_Variable = forward_steps$Step,
+  AIC = forward_steps$AIC
+)
+print(forward_table)
+
+# table
+library(knitr)
+
+# Data for the table
+data <- data.frame(
+  Step = 1:10,
+  Added_Variable = c("", "alcohol", "volatile.acidity", "sulphates", 
+                     "residual.sugar", "color", "density", "free.sulfur.dioxide", 
+                     "chlorides", "total.sulfur.dioxide"),
+  AIC = c(-482.2476, -930.7377, -1095.8142, -1121.6260, -1153.4702, 
+          -1158.6591, -1171.5350, -1180.9242, -1186.2749, -1188.5763)
+)
+
+# Create the table
+kable(data, caption = "Forward Variable Selection and AIC Values")
+
+
+```
+
+```{r}
+# backwards search
+
+# full model
+full_model <- lm(quality ~ fixed.acidity + volatile.acidity + citric.acid + residual.sugar + chlorides + free.sulfur.dioxide + total.sulfur.dioxide + density + pH + sulphates + alcohol + color, data = wine)
+
+# backwards
+backward_model <- step(full_model, direction = "backward") 
+
+summary(backward_model)
+
+# table comparing
+backward_steps <- backward_model$anova
+
+# Create a table
+backward_table <- data.frame(
+  Step = seq_len(nrow(backward_steps)),
+  Removed_Variable = backward_steps$Step,
+  AIC = backward_steps$AIC
+)
+
+# View the table
+print(backward_table)
+
+#table
+library(knitr)
+
+# Data for the table
+data <- data.frame(
+  Step = 1:2,
+  Removed_Variable = c("", "citric.acid"),
+  AIC = c(-1189.881, -1191.748)
+)
+
+# Create the table
+kable(data, caption = "Backwards Variable Selection and AIC Values")
+
+```
+
+```{r}
+# stepwise search
+
+# full model
+full_model <- lm(quality ~ fixed.acidity + volatile.acidity + citric.acid + residual.sugar + chlorides + free.sulfur.dioxide + total.sulfur.dioxide + density + pH + sulphates + alcohol + color, data = wine)
+
+# null model
+null_model <- lm(quality ~ 1, data = wine)
+
+# stepwise
+stepwise_model <- step(null_model, scope = list(lower = null_model, upper = full_model), direction = "both", trace = 0)
+
+summary(stepwise_model)
+
+# table
+stepwise_steps <- stepwise_model$anova
+stepwise_table <- data.frame(
+  Step = seq_len(nrow(stepwise_steps)),
+  Variables_Included = stepwise_steps$Step,
+  AIC = stepwise_steps$AIC
+)
+
+print(stepwise_table)
+
+# table
+library(knitr)
+
+# Data for the table
+data <- data.frame(
+  Step = 1:10,
+  Variables_Included = c("", "+ alcohol", "+ volatile.acidity", "+ sulphates", 
+                         "+ residual.sugar", "+ color", "+ density", 
+                         "+ free.sulfur.dioxide", "+ chlorides", 
+                         "+ total.sulfur.dioxide"),
+  AIC = c(-482.2476, -930.7377, -1095.8142, -1121.6260, -1153.4702, 
+          -1158.6591, -1171.5350, -1180.9242, -1186.2749, -1188.576)
+)
+
+# Create the table
+kable(data, caption = "Stepwise Variable Inclusion and AIC Values")
+
+
+```
+
+```{r}
+# combined tables (forward, backward, stepwise)
+
+# Data for the combined table
+data_combined <- data.frame(
+  Step = 1:10,
+  Forward_Added_Variable = c("", "alcohol", "volatile.acidity", "sulphates", 
+                             "residual.sugar", "color", "density", 
+                             "free.sulfur.dioxide", "chlorides", 
+                             "total.sulfur.dioxide"),
+  Forward_AIC = c(-482.2476, -930.7377, -1095.8142, -1121.6260, -1153.4702, 
+                  -1158.6591, -1171.5350, -1180.9242, -1186.2749, -1188.5763),
+  Backward_Removed_Variable = c("", "citric.acid", rep(NA, 8)), 
+  Backward_AIC = c(-1189.881, -1191.748, rep(NA, 8)),
+  Stepwise_Added_Variable = c("", "+ alcohol", "+ volatile.acidity", "+ sulphates", 
+                              "+ residual.sugar", "+ color", "+ density", 
+                              "+ free.sulfur.dioxide", "+ chlorides", 
+                              "+ total.sulfur.dioxide"),
+  Stepwise_AIC = c(-482.2476, -930.7377, -1095.8142, -1121.6260, -1153.4702, 
+                   -1158.6591, -1171.5350, -1180.9242, -1186.2749, -1188.576)
+)
+
+# Create the combined table
+kable(data_combined, caption = "Comparison of Variable Selection Methods and AIC Values")
+
+```
+
+```{r}
+library(leaps)
+
+# best subset selection
+best_subset <- regsubsets(quality ~ fixed.acidity + volatile.acidity + citric.acid + 
+                          residual.sugar + chlorides + free.sulfur.dioxide + 
+                          total.sulfur.dioxide + density + pH + sulphates + 
+                          alcohol + color, data = wine, nbest = 1, method = "exhaustive")
+
+subset_summary <- summary(best_subset)
+
+# adjusted r^2 and bic
+plot(best_subset, scale = "adjr2", main = "Best Subset Selection (Adj R^2)")
+plot(best_subset, scale = "bic", main = "Best Subset Selection (BIC)")
+
+# best model adj r^2
+best_model_index <- which.max(subset_summary$adjr2)
+best_model_r2 <- subset_summary$adjr2[best_model_index]
+
+# predictors for best model
+best_predictors <- names(subset_summary$which[best_model_index,])[subset_summary$which[best_model_index,]]
+
+# results
+cat("Best Adjusted R-Squared:", best_model_r2, "\n")
+cat("Number of Predictors:", best_model_index, "\n")
+cat("Selected Predictors for Best Model:\n")
+print(best_predictors)
+
+```
+
+```{r}
+#code appendix
+library(lmtest)
+bptest(wine_model)
+shapiro.test(resid(wine_model))
+```
+
+```{r}
+#code appendix
+high_lev = which(hatvalues(wine_model) > 2 * mean(hatvalues(wine_model)))
+high_lev
+total_lev = length(high_lev)
+total_lev
+```
+
+```{r}
+#code appendix
+outlier_test_cutoff = function(wine_model, alpha = 0.05) {
+  n = length(resid(wine_model))
+  qt(alpha/(2 * n), df = df.residual(wine_model) - 1, lower.tail = FALSE)
+}
+# vector of indices for observations deemed outliers.
+cutoff = outlier_test_cutoff(wine_model, alpha = 0.05)
+which(abs(rstudent(wine_model)) > cutoff)
+```
+
+```{r}
+#code appendix
+high_inf = which(cooks.distance(wine_model) > 4 / length(cooks.distance(wine_model)))
+high_inf
+total_observations = length(high_inf)
+total_observations
+
+```
+
+```{r}
+#code appendix
+#getting rid of highly influential points
+noninf_ids = which(cooks.distance(wine_model) <= 4 / length(cooks.distance(wine_model)))
+model_fix = lm(quality ~ volatile.acidity + residual.sugar + chlorides + free.sulfur.dioxide + density + sulphates + alcohol + color,
+               data = wine, subset = noninf_ids)
+coef(wine_model)
+coef(model_fix)
+
+
+```
+
+```{r}
+# appendix
+# should we be concerned about collinearity?
+library(olsrr)
+
+round(ols_eigen_cindex(wine_model)[, 1:2], 4)
+```
+
+```{r}
+# appendix
+# which predictors suggests collinearity?
+library(faraway)
+
+vif(wine_model)
+```
+
+```{r}
+# appendix
+# fit a new model with density dropped (had the highest VIF), do the new VIFs suggest multicollinearity?
+wine_model_fix = lm(quality ~ volatile.acidity + residual.sugar + chlorides + free.sulfur.dioxide + sulphates + alcohol + color, 
+                data = wine)
+
+vif(wine_model_fix)
+```
+
+```{r}
+# appendix
+wine_model_fix = lm(quality ~ volatile.acidity + residual.sugar + chlorides + free.sulfur.dioxide + sulphates + alcohol + color, 
+                data = wine)
+wine_model_fix
+
+```
+
+```{r}
+# appendix
+# do the errors have a normal distribution?
+ols_plot_resid_qq(wine_model_fix)
+
+shapiro.test(resid(wine_model_fix))
+```
+
+```{r}
+# appendix
+# are the errors heteroscedastic, or have unequal variances?
+library(olsrr)
+library(lmtest)
+
+ols_plot_resid_fit(wine_model_fix)
+
+bptest(wine_model_fix)
+```
+
+```{r}
+# which tansformation is appropriate for the response?
+library(MASS)
+
+bc = boxcox(wine_model_fix, lambda = seq(0.25, 0.9, by = 0.05), plotit = TRUE)
+```
+
+```{r}
+# appendix
+# does the Box-Cox method justify using sqrt(quality) as the response?
+get_lambda_ci = function(bc, level = 0.95) {
+    CI_values = bc$x[bc$y > max(bc$y) - qchisq(level, 1)/2]
+    CI <- range(CI_values) 
+    names(CI) <- c("lower bound","upper bound")
+    CI
+}
+
+get_lambda_ci(bc)
+```
+
+```{r}
+# appendix
+# ols regression with sqrt(quality) as the response
+wine_model_fix_bc = lm(quality ^ 0.5 ~ volatile.acidity + residual.sugar + chlorides + free.sulfur.dioxide + sulphates + alcohol + color, 
+                data = wine)
+wine_model_fix_bc
+```
+
+```{r}
+# do the errors still have a non-normal distribution?
+ols_plot_resid_qq(wine_model_fix_bc)
+
+shapiro.test(resid(wine_model_fix_bc))
+```
+
+```{r}
+# appendix
+# are the errors still heteroscedastic, or have unequal variances?
+bptest(wine_model_fix_bc)
+```
+
+```{r}
+# appendix
+# removing outliers
+outlier_test_cutoff = function(model, alpha = 0.05) {
+    n = length(resid(model))
+    qt(alpha/(2 * n), df = df.residual(model) - 1, lower.tail = FALSE)
+}
+
+
+cutoff = outlier_test_cutoff(wine_model_fix_bc, alpha = 0.05)
+
+which(abs(rstudent(wine_model_fix_bc)) > cutoff)
+```
+
+```{r}
+# do the errors still have a non-normal distribution?
+wine_model_fix_bc_no_outliers = lm(quality ^ 0.5 ~ volatile.acidity + residual.sugar + chlorides + free.sulfur.dioxide + sulphates + alcohol + color, data = wine, subset = -c(2340, 4687, 2045, 3288, 1851, 371, 877, 1056, 1151, 1490))
+
+ols_plot_resid_qq(wine_model_fix_bc_no_outliers)
+
+shapiro.test(resid(wine_model_fix_bc_no_outliers))
+```
+
+```{r}
+# appendix
+# are the errors heteroscedastic, or have unequal variances?
+bptest(wine_model_fix_bc_no_outliers)
+```
+
+```{r}
+summary(wine_model_fix_bc_no_outliers)
+```
+
+```{r}
+# code appendix
+# confidence interval on collienarity fix
+library(car)
+
+set.seed(42)
+
+wine_model_fix_boot = Boot(wine_model_fix, R = 2000, method = 'residual')
+
+Confint(wine_model_fix_boot, level = 0.95)
+```
+
+```{r}
+# code appendix
+# confidence interval on collinearity fix and with sqrt(quality) transformation
+library(car)
+
+set.seed(42)
+
+wine_model_fix_bc = lm(quality ^ 0.5 ~ volatile.acidity + residual.sugar + chlorides + free.sulfur.dioxide + sulphates + alcohol + color, 
+                data = wine)
+
+wine_model_fix_bc_boot = Boot(wine_model_fix_bc, R = 2000, method = 'residual')
+
+Confint(wine_model_fix_boot, level = 0.95)
+```
+
+```{r}
+# code appendix
+# Define the interaction model
+wine_model_interact <- lm(
+  quality ^ 0.5 ~ (volatile.acidity + residual.sugar + chlorides + free.sulfur.dioxide + sulphates + alcohol) * color, 
+  data = wine
+)
+
+# Perform bootstrap for the interaction model
+wine_model_interact_boot <- Boot(wine_model_interact, R = 2000, method = "residual")
+
+# Get confidence intervals for the coefficients
+Confint(wine_model_interact_boot, level = 0.95)
+
+AIC(wine_model_fix_bc, wine_model_interact)
+```

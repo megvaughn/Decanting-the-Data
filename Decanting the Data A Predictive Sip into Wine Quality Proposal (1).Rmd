@@ -1,0 +1,75 @@
+---
+title: "Decanting the Data: A Predictive Sip into Wine Quality"
+author: "Megan Vaughn Maria Calvo Sydney Marder"
+date: '2024-10-22'
+output: pdf_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r get-labels, echo = FALSE}
+labs = knitr::all_labels()
+labs = setdiff(labs, c("setup", "get-labels"))
+```
+
+```{r eval = FALSE}
+tinytex::install_tinytex()
+library(latexpdf)
+```
+
+Narrative:
+
+What characteristics contribute the most to the quality of a wine, and how can those characteristics be used to determine the quality of a wine during the vinification process? The goal of this regression project is to model the quality of wine based on physicochemical tests, such as sulphates, chlorides, sugar, pH, and many more. We hypothesize some physicochemical characteristics, such as alcohol content, volatile acidity, and sulphates, will have a stronger positive correlation with wine quality than others, suggesting they are the most critical factors in determining wine quality.
+
+Data Description:
+
+This dataset was originally donated to the UCI repository in 1991, with measurements of 13 chemical variables. The data was compiled over many years, with other wine-related datasets being added over the next 10 years from Portugal. We created our dataset by merging two existing datasets: one for red wines and one for white wines, containing 1,599 and 4,898 examples, respectively. To distinguish between the two, we added a column for the categorical variable “color.” After combining the datasets, we randomly sampled 2,000 observations to make the dataset more manageable for analysis.
+
+Data Dictionary:
+
+Our subset has 2000 observation with the following 13 variables:
+
+-   **fixed.acidity**: Fixed acids in wine, such as tartaric acid. A numeric variable.
+-   **volatile.acidity**: Acids that contribute to a wine’s aroma and flavor, typically acetic acid. A numeric variable.
+-   **citric.acid**: Citric acid content, which can add freshness to wine. A numeric variable.
+-   **residual.sugar**: The amount of sugar left after fermentation. A numeric variable.
+-   **chlorides**: The chloride content, which can affect the wine’s salinity. A numeric variable.
+-   **free.sulfur.dioxide**: The amount of $\text{SO}_2$ not bound to other molecules. A numeric variable.
+-   **total.sulfur.dioxide**: Total amount of $\text{SO}_2$, which acts as a preservative. A numeric variable.
+-   **density**: The density of the wine, which is related to its sugar content. A numeric variable.
+-   **pH**: A measure of the wine’s acidity. A numeric variable.
+-   **sulphates**: The sulfate content, contributing to wine preservation and flavor. A numeric variable.
+-   **alcohol**: Alcohol content by volume. A numeric variable.
+-   **color**: Wine color, where red or white indicates the type of wine. A categorical variable.
+-   **quality**: The quality score, rated by experts on a scale of 0 to 10. This is the response variable.
+
+Evidence of Data:
+
+```{r}
+# import red wine data set
+wine_red = read.csv("~/Desktop/Stats Final Project/winequality-red.csv", sep=";")
+# add color as a categorical variable - red
+wine_red$color <- "red"
+# import white wine data set
+wine_white = read.csv("~/Desktop/Stats Final Project/winequality-white.csv", sep=";")
+# add color as a categorical variable - white
+wine_white$color <- "white"
+# combined data set
+wine <- rbind(wine_red, wine_white)
+#wine
+# subset of data
+set.seed(222)
+wine <- wine[sample(nrow(wine), 2000), ]
+
+
+# first 10 rows
+head(wine, 10)
+```
+
+Relevant Literature:
+
+“UCI Machine Learning Repository.” Archive.ics.uci.edu, archive.ics.uci.edu/dataset/186/wine+quality.
+
+Cortez, Paulo, et al. “Modeling Wine Preferences by Data Mining from Physicochemical Properties.” Decision Support Systems, vol. 47, no. 4, Nov. 2009, pp. 547–553, <https://doi.org/10.1016/j.dss.2009.05.016>. Accessed 24 Nov. 2019.

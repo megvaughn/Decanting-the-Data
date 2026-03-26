@@ -1,0 +1,344 @@
+---
+title: "Wine Categorical Predictors, Interactions, and Variable Selection"
+author: "Megan Vaughn"
+date: '2024-11-26'
+output: pdf_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+**Intro Code**
+
+```{r}
+# import red wine data set
+wine_red <- read.csv("~/Desktop/projects/wine/wine_quality/winequality_red.csv", sep=";")
+# add color as a categorical variable - red
+wine_red$color <- "red"
+
+
+# import white wine data set
+wine_white <- read.csv("~/Desktop/projects/wine/wine_quality/winequality_white.csv", sep=";")
+# add color as a categorical variable - white
+wine_white$color <- "white"
+
+
+# combined data set
+wine <- rbind(wine_red, wine_white)
+#wine
+
+
+# make color a factor with two levels
+wine$color <- factor(wine$color)
+
+
+# subset of data
+set.seed(222)
+wine <- wine[sample(nrow(wine), 2000), ]
+
+# first 10 rows
+head(wine, 10)
+```
+
+**Categorical Predictors**
+
+```{r}
+# levels of color variable
+#levels(wine$color)
+
+# full model to predict quality
+wine_quality_full <- lm(quality ~ fixed.acidity + volatile.acidity + citric.acid + residual.sugar + chlorides + free.sulfur.dioxide + total.sulfur.dioxide + density + pH + sulphates + alcohol + quality + color, data = wine)
+summary(wine_quality_full)
+```
+
+| Parameter            | Estimate     |
+|----------------------|--------------|
+| Intercept            | **120.300**  |
+| fixed.acidity        | **0.08149**  |
+| volatile.acidity     | **-1.441**   |
+| citric.acid          | -0.05121     |
+| residual.sugar       | **0.06903**  |
+| chlorides            | **-1.340**   |
+| free.sulfur.dioxide  | **0.005308** |
+| total.sulfur.dioxide | -0.001069    |
+| density              | **-119.10**  |
+| pH                   | **-0.4008**  |
+| sulphates            | **0.8503**   |
+| alcohol              | **0.2135**   |
+| color                | **-0.4475**  |
+
+At the $\alpha$ = 0.05 significance level, fixed.acidity, volatile.acidity, residual.sugar, chlorides, free.sulfur.dioxide, density, pH, sulphates, alcohol, color. The estimates in bold in Figure 1 are the estimates significant in the full model at the $\alpha$ = 0.05.
+
+```{r}
+# reduced model with only significant variables
+wine_quality_reduced <- lm(quality ~ fixed.acidity + volatile.acidity + residual.sugar + chlorides + free.sulfur.dioxide + density + pH + sulphates + alcohol + quality + color, data = wine)
+
+summary(wine_quality_reduced)
+```
+
+| Parameter           | Estimate     |
+|---------------------|--------------|
+| Intercept           | **130.50**   |
+| fixed.acidity       | **0.08451**  |
+| volatile.acidity    | **-1.458**   |
+| residual.sugar      | **0.07131**  |
+| chlorides           | **-1.362**   |
+| free.sulfur.dioxide | **0.003837** |
+| density             | **-129.50**  |
+| pH                  | **0.4164**   |
+| sulphates           | **0.8242**   |
+| alcohol             | **0.2098**   |
+| color               | **-0.5630**  |
+
+At the $\alpha$ = 0.05 significance level, all of the parameters in the reduced model were significant. The estimates in bold in Figure 2 are the estimates significant in the full model at the $\alpha$ = 0.05.
+
+```{r}
+# interaction model
+wine_quality_interaction <- lm(quality ~ (fixed.acidity + volatile.acidity + residual.sugar + chlorides + free.sulfur.dioxide + density + pH + sulphates + alcohol) * color, data = wine)
+
+summary(wine_quality_interaction)
+
+```
+
+| Parameter                 | Estimate     |
+|---------------------------|--------------|
+| Intercept                 | -19.42       |
+| fixed.acidity             | -0.01115     |
+| volatile.acidity          | **-1.000**   |
+| residual.sugar            | **-0.07240** |
+| chlorides                 | **-2.517**   |
+| free.sulfur.dioxide       | -0.001461    |
+| density                   | 24.08        |
+| pH                        | -0.4736      |
+| sulphates                 | **0.9991**   |
+| alcohol                   | **0.2879**   |
+| color                     | **232.9**    |
+| fixed.acidity:color       | 0.1148       |
+| volatile.acidity:color    | **-0.8713**  |
+| residual.sugar:color      | **0.1818**   |
+| chlorides:color           | 2.037        |
+| free.sulfur.dioxide:color | 0.005749     |
+| density:color             | **-238.3**   |
+| pH:color                  | **1.234**    |
+| sulphates:color           | -0.2508      |
+| alcohol:color             | -0.1407      |
+
+In the interaction model for color, volatile.acidity:color, volatile.acidity:color, residual.sugar:color, density:color, pH:color are the only significant interaction terms at $\alpha$ = 0.05.
+
+**Variable Selection**
+
+```{r}
+# forward search
+
+# null mode
+null_model <- lm(quality ~ 1, data = wine)
+
+# full model
+full_model <- lm(quality ~ fixed.acidity + volatile.acidity + citric.acid + residual.sugar + chlorides + free.sulfur.dioxide + total.sulfur.dioxide + density + pH + sulphates + alcohol + color, data = wine)
+
+# forward
+forward_model <- step(null_model, scope = list(lower = null_model, upper = full_model), direction = "forward")
+
+summary(forward_model)
+
+# table comparing aic and variables
+forward_model <- step(null_model, 
+                      scope = list(lower = null_model, upper = full_model), 
+                      direction = "forward", 
+                      trace = 0)
+forward_steps <- forward_model$anova
+forward_table <- data.frame(
+  Step = seq_len(nrow(forward_steps)),
+  Added_Variable = forward_steps$Step,
+  AIC = forward_steps$AIC
+)
+print(forward_table)
+
+# table
+library(knitr)
+
+# Data for the table
+data <- data.frame(
+  Step = 1:10,
+  Added_Variable = c("", "alcohol", "volatile.acidity", "sulphates", 
+                     "residual.sugar", "color", "density", "free.sulfur.dioxide", 
+                     "chlorides", "total.sulfur.dioxide"),
+  AIC = c(-482.2476, -930.7377, -1095.8142, -1121.6260, -1153.4702, 
+          -1158.6591, -1171.5350, -1180.9242, -1186.2749, -1188.5763)
+)
+
+# Create the table
+kable(data, caption = "Forward Variable Selection and AIC Values")
+
+
+```
+
+The AIC values get smaller with each added step, indicating forward selection is a strong model.
+
+```{r}
+# backwards search
+
+# full model
+full_model <- lm(quality ~ fixed.acidity + volatile.acidity + citric.acid + residual.sugar + chlorides + free.sulfur.dioxide + total.sulfur.dioxide + density + pH + sulphates + alcohol + color, data = wine)
+
+# backwards
+backward_model <- step(full_model, direction = "backward") 
+
+summary(backward_model)
+
+# table comparing
+backward_steps <- backward_model$anova
+
+# Create a table
+backward_table <- data.frame(
+  Step = seq_len(nrow(backward_steps)),
+  Removed_Variable = backward_steps$Step,
+  AIC = backward_steps$AIC
+)
+
+# View the table
+print(backward_table)
+
+#table
+library(knitr)
+
+# Data for the table
+data <- data.frame(
+  Step = 1:2,
+  Removed_Variable = c("", "citric.acid"),
+  AIC = c(-1189.881, -1191.748)
+)
+
+# Create the table
+kable(data, caption = "Backwards Variable Selection and AIC Values")
+
+```
+
+The model stopped when removing citric.acid and improved the quality criterion, backwards selection is a strong model.
+
+```{r}
+# stepwise search
+
+# full model
+full_model <- lm(quality ~ fixed.acidity + volatile.acidity + citric.acid + residual.sugar + chlorides + free.sulfur.dioxide + total.sulfur.dioxide + density + pH + sulphates + alcohol + color, data = wine)
+
+# null model
+null_model <- lm(quality ~ 1, data = wine)
+
+# stepwise
+stepwise_model <- step(null_model, scope = list(lower = null_model, upper = full_model), direction = "both", trace = 0)
+
+summary(stepwise_model)
+
+# table
+stepwise_steps <- stepwise_model$anova
+stepwise_table <- data.frame(
+  Step = seq_len(nrow(stepwise_steps)),
+  Variables_Included = stepwise_steps$Step,
+  AIC = stepwise_steps$AIC
+)
+
+print(stepwise_table)
+
+# table
+library(knitr)
+
+# Data for the table
+data <- data.frame(
+  Step = 1:10,
+  Variables_Included = c("", "+ alcohol", "+ volatile.acidity", "+ sulphates", 
+                         "+ residual.sugar", "+ color", "+ density", 
+                         "+ free.sulfur.dioxide", "+ chlorides", 
+                         "+ total.sulfur.dioxide"),
+  AIC = c(-482.2476, -930.7377, -1095.8142, -1121.6260, -1153.4702, 
+          -1158.6591, -1171.5350, -1180.9242, -1186.2749, -1188.576)
+)
+
+# Create the table
+kable(data, caption = "Stepwise Variable Inclusion and AIC Values")
+
+
+```
+
+In the stepwise model, the AIC continued to decrease as new parameters were added, this is a strong model.
+The forward selection model is $y$ = 
+
+```{r}
+# combined tables (forward, backward, stepwise)
+
+# Data for the combined table
+data_combined <- data.frame(
+  Step = 1:10,
+  Forward_Added_Variable = c("", "alcohol", "volatile.acidity", "sulphates", 
+                             "residual.sugar", "color", "density", 
+                             "free.sulfur.dioxide", "chlorides", 
+                             "total.sulfur.dioxide"),
+  Forward_AIC = c(-482.2476, -930.7377, -1095.8142, -1121.6260, -1153.4702, 
+                  -1158.6591, -1171.5350, -1180.9242, -1186.2749, -1188.5763),
+  Backward_Removed_Variable = c("", "citric.acid", rep(NA, 8)), 
+  Backward_AIC = c(-1189.881, -1191.748, rep(NA, 8)),
+  Stepwise_Added_Variable = c("", "+ alcohol", "+ volatile.acidity", "+ sulphates", 
+                              "+ residual.sugar", "+ color", "+ density", 
+                              "+ free.sulfur.dioxide", "+ chlorides", 
+                              "+ total.sulfur.dioxide"),
+  Stepwise_AIC = c(-482.2476, -930.7377, -1095.8142, -1121.6260, -1153.4702, 
+                   -1158.6591, -1171.5350, -1180.9242, -1186.2749, -1188.576)
+)
+
+# Create the combined table
+kable(data_combined, caption = "Comparison of Variable Selection Methods and AIC Values")
+
+```
+
+| Variable             | Forward Selection AIC | Backward Selection AIC | Stepwise Selection AIC |
+|----------------------|-----------------------|------------------------|------------------------|
+| citric.acid          | -482.2476             | -1189.881              | -482.2476              |
+| alcohol              | -930.7377             | -1191.748              | -930.7377              |
+| volatile.activity    | -1095.8142            | NA                     | -1095.8142             |
+| sulphates            | -1121.6260            | NA                     | -1121.6260             |
+| residual.sugar       | -1153.4702            | NA                     | -1153.4702             |
+| color                | -1158.6591            | NA                     | -1158.6591             |
+| density              | -1171.5350            | NA                     | -1171.5350             |
+| free.sulfur.dioxide  | -1180.9242            | NA                     | -1180.9242             |
+| chlorides            | -1186.2749            | NA                     | -1186.2749             |
+| total.sulfur.dioxide | -1188.5763            | NA                     | -1188.5760             |
+
+Based on the table comparing the Forward Selection, Backward Selection, and Stepwise Selection AIC's, Backward Selection appeared to have the lowest AIC with the least amount of variables added into the model.
+
+The Backwards Selection Model is $y$ = $\beta_0$ + $citric.acid$ $x_1$ + $alcohol$ $x_2$. 
+```{r}
+library(leaps)
+
+# best subset selection
+best_subset <- regsubsets(quality ~ fixed.acidity + volatile.acidity + citric.acid + 
+                          residual.sugar + chlorides + free.sulfur.dioxide + 
+                          total.sulfur.dioxide + density + pH + sulphates + 
+                          alcohol + color, data = wine, nbest = 1, method = "exhaustive")
+
+subset_summary <- summary(best_subset)
+
+# adjusted r^2 and bic
+plot(best_subset, scale = "adjr2", main = "Best Subset Selection (Adj R^2)")
+plot(best_subset, scale = "bic", main = "Best Subset Selection (BIC)")
+
+# best model adj r^2
+best_model_index <- which.max(subset_summary$adjr2)
+best_model_r2 <- subset_summary$adjr2[best_model_index]
+
+# predictors for best model
+best_predictors <- names(subset_summary$which[best_model_index,])[subset_summary$which[best_model_index,]]
+
+# results
+cat("Best Adjusted R-Squared:", best_model_r2, "\n")
+cat("Number of Predictors:", best_model_index, "\n")
+cat("Selected Predictors for Best Model:\n")
+print(best_predictors)
+
+```
+
+In the Adjusted R\^2 plot, alcohol appears to contribute the most positively to the model.
+
+In the BIC plot, alcohol appears to contribute the most positively to the model as well.
+
+The best model according to the Leaps and Bounds Algorithm is one with 8 predictors. The Best Model is $\texttt{quality}$ = $\texttt{free.sulfur.dioxide} x_1$ + $\texttt{volatile.acidity} x_2$ + $\texttt{residual.sugar} x_3$ + $\texttt{chlorides} x_4$ + $\texttt{density} x_5$ + $\texttt{sulphates} x_6$ + $\texttt{alcohol} x_7$ + $\texttt{colorred} x_8$.
